@@ -1,5 +1,6 @@
 use std::time::Instant;
 
+use anydb_admin_core::TiKvAdminPlane;
 use anydb_base::TimeoutBudget;
 use anydb_kv::{GcPd, KvClient};
 use anydb_org::TiKvOrgStore;
@@ -154,12 +155,20 @@ impl<B: KvClient + 'static, W: RemoteWake, P: GcPd + Clone + 'static> ValkeyServ
           put_err_reply(out, ErrReply::ReadOnly)?;
           return Ok(true);
         }
-        let Ok(store) = self.backend.core.open_admin() else {
-          put_err_msg(out, b"management admin store unavailable")?;
-          return Ok(true);
-        };
+        let plane = TiKvAdminPlane::new(self.control_client().clone());
+        let budget = Self::statement_budget(session);
         let mut sink = ReplySink::wire(out, session.version);
-        if exec_admin_store_cmd(&store, Some(&identity), name, args, false, &mut sink).await? {
+        if exec_admin_store_cmd(
+          &plane,
+          Some(&identity),
+          name,
+          args,
+          false,
+          budget,
+          &mut sink,
+        )
+        .await?
+        {
           return Ok(true);
         }
       }

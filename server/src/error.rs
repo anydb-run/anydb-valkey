@@ -32,6 +32,9 @@ pub enum Error {
   /// The control catalog coordination operation failed.
   #[error(transparent)]
   Catalog(#[from] anydb_catalog::Error),
+  /// The shared control plane operation failed.
+  #[error(transparent)]
+  Admin(#[from] anydb_admin_core::Error),
   /// The listener received a login for another engine.
   #[error("valkey listener received a foreign engine login")]
   ForeignEngine,
@@ -93,6 +96,10 @@ impl From<Error> for BaseError {
         other => Self::Io(IoError::other(other.to_string())),
       },
       Error::Catalog(err) => Self::Io(IoError::other(err.to_string())),
+      Error::Admin(err) => match err {
+        anydb_admin_core::Error::Kv(kv) => Self::from(kv),
+        other => Self::Io(IoError::other(other.to_string())),
+      },
       Error::ForeignEngine => Self::Protocol("valkey listener received a foreign engine login"),
       Error::Uds => Self::Unsupported("valkey UDS transport is not wired yet"),
       Error::Resume => Self::Unsupported("valkey idle resumption is not wired yet"),

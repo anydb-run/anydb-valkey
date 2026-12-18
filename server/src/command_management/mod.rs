@@ -4,6 +4,7 @@
 //! organization. Physical storage keys are never accepted from the client.
 use std::sync::LazyLock;
 
+use anydb_admin_core::AdminIdentity;
 use anydb_base::{OrgId, RoleId, RoleScope, UserId};
 use anydb_org::{DEFAULT_ORG, OrgRole, seed_org_id};
 
@@ -29,7 +30,9 @@ pub(super) const READ_BATCH: usize = 64;
 /// Upper bound on evidence rows accepted by one recovery command.
 pub(super) const GAP_RECOVERY_ROW_MAX: usize = 65_536;
 
-pub(crate) use admin_store::{exec_admin_store_cmd, is_admin_store_key};
+pub(crate) use admin_store::{
+  admin_hmget, admin_hscan, exec_admin_store_cmd, is_admin_store_key,
+};
 
 // A renamed organization must not inherit privileged access by taking the old name.
 pub(super) static SYSTEM_ORG: LazyLock<OrgId> = LazyLock::new(|| seed_org_id(DEFAULT_ORG));
@@ -59,6 +62,21 @@ pub(crate) struct ManagementIdentity {
   pub version: u64,
   /// Whether this identity is the platform system organization.
   pub platform: bool,
+}
+
+impl ManagementIdentity {
+  /// Projects into the protocol-agnostic control-plane identity.
+  pub(crate) fn as_admin_identity(&self) -> AdminIdentity {
+    AdminIdentity {
+      org_id: self.org_id,
+      org_name: self.org_name.clone(),
+      role_id: self.role_id,
+      role_name: self.role_name.clone(),
+      user_id: self.user_id,
+      scope: self.scope,
+      platform: self.platform,
+    }
+  }
 }
 
 /// Resolves the management identity from one authenticated management session.

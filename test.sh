@@ -15,6 +15,9 @@ done
 # can skip compilation of unrelated test binaries.
 if (( $# == 0 )); then
   set -- --no-fail-fast
+  if ! command -v "${VALKEY_SERVER:-valkey-server}" >/dev/null 2>&1; then
+    set -- "$@" -E 'not (package(anydb_admin) & (binary(valkey) | binary(usage_ledger)))'
+  fi
 fi
 exec cargo nextest run --all-features --failure-output immediate \
   --status-level slow --final-status-level slow --show-progress=none "$@"

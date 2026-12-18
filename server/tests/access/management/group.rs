@@ -35,13 +35,13 @@ fn group_membership_rejects_escalation_unknown_users_and_invalid_ids() {
     .await;
     let member_id = member_uid.expect("member user").get();
     let member = member_id.to_string();
-    let meta = metadata_store(&fx);
+    let mut platform = login(&fx.server, 1, "default", "pw").await;
     let grant = set_key("cpu:org:", org.get());
     let user_key = format!("cpu:user:{}:{member}", org.get());
-    meta
-      .sadd(grant.as_bytes(), &[b"2".to_vec()])
-      .await
-      .expect("grant");
+    assert_eq!(
+      run_ok(&fx.server, &mut platform, &["SADD", &grant, "2"]).await,
+      b":1\r\n"
+    );
 
     let mut admin = login(&fx.server, 2, &format!("admin@{name}"), "adminpw").await;
     assert_eq!(
@@ -52,11 +52,9 @@ fn group_membership_rejects_escalation_unknown_users_and_invalid_ids() {
       run_ok(&fx.server, &mut admin, &[GROUP_ADD, "2", &member]).await,
       b":0\r\n"
     );
-    assert!(
-      meta
-        .sismember(user_key.as_bytes(), b"2")
-        .await
-        .expect("membership")
+    assert_eq!(
+      run_ok(&fx.server, &mut platform, &["SISMEMBER", &user_key, "2"]).await,
+      b":1\r\n"
     );
     assert_eq!(
       run_ok(&fx.server, &mut admin, &[GROUP_REMOVE, "2", &member]).await,
@@ -66,11 +64,9 @@ fn group_membership_rejects_escalation_unknown_users_and_invalid_ids() {
       run_ok(&fx.server, &mut admin, &[GROUP_REMOVE, "2", &member]).await,
       b":0\r\n"
     );
-    assert!(
-      !meta
-        .sismember(user_key.as_bytes(), b"2")
-        .await
-        .expect("membership")
+    assert_eq!(
+      run_ok(&fx.server, &mut platform, &["SISMEMBER", &user_key, "2"]).await,
+      b":0\r\n"
     );
 
     // A guessed user ID from another organization or an unknown user is never created.
@@ -81,11 +77,9 @@ fn group_membership_rejects_escalation_unknown_users_and_invalid_ids() {
       let reply = run_ok(&fx.server, &mut admin, &[GROUP_ADD, "2", &guessed]).await;
       assert!(reply.starts_with(b"-NOUSER"), "{}", reply_text(&reply));
       let foreign_key = format!("cpu:user:{}:{guessed}", org.get());
-      assert!(
-        !meta
-          .sismember(foreign_key.as_bytes(), b"2")
-          .await
-          .expect("foreign membership")
+      assert_eq!(
+        run_ok(&fx.server, &mut platform, &["SISMEMBER", &foreign_key, "2"]).await,
+        b":0\r\n"
       );
     }
 
@@ -144,32 +138,28 @@ fn group_membership_rejects_escalation_unknown_users_and_invalid_ids() {
         reply_text(&reply)
       );
     }
-    assert!(
-      !meta
-        .sismember(user_key.as_bytes(), b"2")
-        .await
-        .expect("membership")
+    assert_eq!(
+      run_ok(&fx.server, &mut platform, &["SISMEMBER", &user_key, "2"]).await,
+      b":0\r\n"
     );
 
     // The organization grant is platform-owned: an ungranted add fails and writes nothing.
-    meta
-      .srem(grant.as_bytes(), &[b"2".to_vec()])
-      .await
-      .expect("revoke grant");
+    assert_eq!(
+      run_ok(&fx.server, &mut platform, &["SREM", &grant, "2"]).await,
+      b":1\r\n"
+    );
     let reply = run_ok(&fx.server, &mut admin, &[GROUP_ADD, "2", &member]).await;
     assert!(reply.starts_with(b"-NOPERM"), "{}", reply_text(&reply));
-    assert!(
-      !meta
-        .sismember(user_key.as_bytes(), b"2")
-        .await
-        .expect("membership")
+    assert_eq!(
+      run_ok(&fx.server, &mut platform, &["SISMEMBER", &user_key, "2"]).await,
+      b":0\r\n"
     );
 
     // A suspended organization rejects both directions and leaves selections intact.
-    meta
-      .sadd(grant.as_bytes(), &[b"2".to_vec()])
-      .await
-      .expect("restore grant");
+    assert_eq!(
+      run_ok(&fx.server, &mut platform, &["SADD", &grant, "2"]).await,
+      b":1\r\n"
+    );
     assert_eq!(
       run_ok(&fx.server, &mut admin, &[GROUP_ADD, "2", &member]).await,
       b":1\r\n"
@@ -190,11 +180,9 @@ fn group_membership_rejects_escalation_unknown_users_and_invalid_ids() {
         reply_text(&reply)
       );
     }
-    assert!(
-      meta
-        .sismember(user_key.as_bytes(), b"2")
-        .await
-        .expect("membership")
+    assert_eq!(
+      run_ok(&fx.server, &mut platform, &["SISMEMBER", &user_key, "2"]).await,
+      b":1\r\n"
     );
     fx.store
       .set_org_suspended(1, 42, false, budget)
@@ -243,15 +231,13 @@ fn group_membership_uses_effective_intersection_order_and_survives_races() {
     )
     .await;
     let member = member_uid.expect("member user").get().to_string();
-    let meta = metadata_store(&fx);
+    let mut platform = login(&fx.server, 1, "default", "pw").await;
     let grant = set_key("cpu:org:", org.get());
     let user_key = format!("cpu:user:{}:{member}", org.get());
-    let grant_key = grant.as_bytes().to_vec();
-    let user_key_bytes = user_key.as_bytes().to_vec();
-    meta
-      .sadd(&grant_key, &[b"2".to_vec()])
-      .await
-      .expect("grant");
+    assert_eq!(
+      run_ok(&fx.server, &mut platform, &["SADD", &grant, "2"]).await,
+      b":1\r\n"
+    );
     let mut admin = login(&fx.server, 2, &format!("admin@{name}"), "adminpw").await;
 
     // Legal add commits first; revoking the grant hides it immediately, and
@@ -261,37 +247,24 @@ fn group_membership_uses_effective_intersection_order_and_survives_races() {
       b":1\r\n"
     );
     assert_eq!(
-      meta
-        .sinter(&[grant_key.clone(), user_key_bytes.clone()])
-        .await
-        .expect("intersection")
-        .iter()
-        .map(Vec::as_slice)
-        .collect::<Vec<_>>(),
-      [b"2".as_slice()]
+      reply_li(&run_ok(&fx.server, &mut platform, &["SINTER", &grant, &user_key]).await),
+      ["2"]
     );
-    meta
-      .srem(&grant_key, &[b"2".to_vec()])
-      .await
-      .expect("revoke first");
+    assert_eq!(
+      run_ok(&fx.server, &mut platform, &["SREM", &grant, "2"]).await,
+      b":1\r\n"
+    );
     assert!(
-      meta
-        .sinter(&[grant_key.clone(), user_key_bytes.clone()])
-        .await
-        .expect("intersection")
+      reply_li(&run_ok(&fx.server, &mut platform, &["SINTER", &grant, &user_key]).await)
         .is_empty()
     );
-    meta
-      .sadd(&grant_key, &[b"2".to_vec()])
-      .await
-      .expect("re-grant");
     assert_eq!(
-      meta
-        .sinter(&[grant_key.clone(), user_key_bytes.clone()])
-        .await
-        .expect("intersection")
-        .len(),
-      1
+      run_ok(&fx.server, &mut platform, &["SADD", &grant, "2"]).await,
+      b":1\r\n"
+    );
+    assert_eq!(
+      reply_li(&run_ok(&fx.server, &mut platform, &["SINTER", &grant, &user_key]).await),
+      ["2"]
     );
 
     // Revocation first: the later add must fail and leave no hidden selection
@@ -304,33 +277,26 @@ fn group_membership_uses_effective_intersection_order_and_survives_races() {
       run_ok(&fx.server, &mut admin, &[GROUP_REMOVE, "2", &member]).await,
       b":0\r\n"
     );
-    meta
-      .srem(&grant_key, &[b"2".to_vec()])
-      .await
-      .expect("revoke first");
+    assert_eq!(
+      run_ok(&fx.server, &mut platform, &["SREM", &grant, "2"]).await,
+      b":1\r\n"
+    );
     let reply = run_ok(&fx.server, &mut admin, &[GROUP_ADD, "2", &member]).await;
     assert!(reply.starts_with(b"-NOPERM"), "{}", reply_text(&reply));
-    assert!(
-      !meta
-        .sismember(&user_key_bytes, b"2")
-        .await
-        .expect("membership")
+    assert_eq!(
+      run_ok(&fx.server, &mut platform, &["SISMEMBER", &user_key, "2"]).await,
+      b":0\r\n"
     );
-    meta
-      .sadd(&grant_key, &[b"2".to_vec()])
-      .await
-      .expect("re-grant");
-    assert!(
-      !meta
-        .sismember(&user_key_bytes, b"2")
-        .await
-        .expect("membership")
+    assert_eq!(
+      run_ok(&fx.server, &mut platform, &["SADD", &grant, "2"]).await,
+      b":1\r\n"
+    );
+    assert_eq!(
+      run_ok(&fx.server, &mut platform, &["SISMEMBER", &user_key, "2"]).await,
+      b":0\r\n"
     );
     assert!(
-      meta
-        .sinter(&[grant_key.clone(), user_key_bytes.clone()])
-        .await
-        .expect("intersection")
+      reply_li(&run_ok(&fx.server, &mut platform, &["SINTER", &grant, &user_key]).await)
         .is_empty()
     );
 
@@ -339,23 +305,20 @@ fn group_membership_uses_effective_intersection_order_and_survives_races() {
       run_ok(&fx.server, &mut admin, &[GROUP_ADD, "2", &member]).await,
       b":1\r\n"
     );
-    meta
-      .srem(&grant_key, &[b"2".to_vec()])
-      .await
-      .expect("revoke");
+    assert_eq!(
+      run_ok(&fx.server, &mut platform, &["SREM", &grant, "2"]).await,
+      b":1\r\n"
+    );
     assert_eq!(
       run_ok(&fx.server, &mut admin, &[GROUP_REMOVE, "2", &member]).await,
       b":1\r\n"
     );
-    meta
-      .sadd(&grant_key, &[b"2".to_vec()])
-      .await
-      .expect("re-grant");
+    assert_eq!(
+      run_ok(&fx.server, &mut platform, &["SADD", &grant, "2"]).await,
+      b":1\r\n"
+    );
     assert!(
-      meta
-        .sinter(&[grant_key.clone(), user_key_bytes.clone()])
-        .await
-        .expect("intersection")
+      reply_li(&run_ok(&fx.server, &mut platform, &["SINTER", &grant, &user_key]).await)
         .is_empty()
     );
 
@@ -375,10 +338,8 @@ fn group_membership_uses_effective_intersection_order_and_survives_races() {
       "add={added:?} remove={removed:?}"
     );
     assert_eq!(
-      meta
-        .sismember(&user_key_bytes, b"2")
-        .await
-        .expect("membership"),
+      run_ok(&fx.server, &mut platform, &["SISMEMBER", &user_key, "2"]).await
+        == b":1\r\n",
       added == Some(1) && removed == Some(0)
     );
   });

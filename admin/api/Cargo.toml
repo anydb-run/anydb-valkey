@@ -1,0 +1,36 @@
+[package]
+name = "anydb_admin"
+version = "0.2.0"
+edition = "2024"
+description = "Manage AnyDB organization CPU groups and read usage snapshots through Valkey"
+keywords = ["anydb", "valkey", "org", "metering"]
+license = "MulanPSL-2.0"
+repository = "https://atomgit.com/anydb/anydb-valkey"
+
+[package.metadata.docs.rs]
+no-default-features = true
+features = ["hio/uring"]
+rustc-args = ["-C", "target-feature=+aes"]
+
+[features]
+default = ["hio/uring"]
+
+[dependencies]
+anydb_admin_proto = { version = "0.1.0", path = ".." }
+hex = "0.4.3"
+hio = { version = "0.2.0", default-features = false }
+hivk = { version = "0.2.1", features = ["acl", "dns", "json", "script", "standalone", "tls"], default-features = false }
+itoa = "1.0.19"
+jiff = { version = "1.1.1", default-features = false }
+serde = { version = "1.0.230", features = ["derive"] }
+sha2 = "0.11.3"
+thiserror = "2.0.21"
+
+[dev-dependencies]
+hio = { version = "0.2.0", features = ["macro", "proc"] }
+hio_trait = "0.2.0"
+rustix = { version = "1.1.6", features = ["process"] }
+tempfile = "3.27.0"
+
+[lints]
+workspace = true

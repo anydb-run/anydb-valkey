@@ -1,5 +1,6 @@
 use std::{result::Result as StdResult, str::from_utf8};
 
+use anydb_admin_core::TiKvAdminPlane;
 use anydb_admin_proto::{
   bill::{
     BILL_FIELD_LI, BillAddr, BillRow, MONEY_FIELD_LI, MoneyView, PAYMENT_FIELD_LI,
@@ -9,7 +10,7 @@ use anydb_admin_proto::{
   usage::{View, resolve_total},
   usage_key,
 };
-use anydb_base::{JsonbContainer, JsonbDoc};
+use anydb_base::{JsonbContainer, JsonbDoc, TimeoutBudget};
 use anydb_kv::{GcPd, KvClient};
 use anydb_valkey_proto::{put_err_code, put_err_msg};
 use anydb_valkey_store::{HScanCfg, HScanCursor};
@@ -17,7 +18,7 @@ use hio::r#trait::RemoteWake;
 use hio_buf::LocalBufMut;
 
 use super::{
-  READ_BATCH,
+  READ_BATCH, admin_hmget, admin_hscan,
   usage::{UsageCtx, UsageDeny, as_of_month_matches, json_u64, parse_manifest, valid_field},
 };
 use crate::{ValkeyServer, error::Result};
@@ -184,9 +185,9 @@ impl<B: KvClient + 'static, W: RemoteWake, P: GcPd + Clone + 'static> ValkeyServ
     if addr.org != ctx.org || field_li.iter().any(|field| !valid_field(field)) {
       return Err(UsageDeny::Key);
     }
-    let store = self.open_usage_store()?;
-    let raw_li = store
-      .hmget(key, field_li)
+    let plane = TiKvAdminPlane::new(self.control_client().clone());
+    let budget = TimeoutBudget::empty();
+    let raw_li = admin_hmget(&plane, key, field_li, budget)
       .await
       .map_err(|_| UsageDeny::Invalid)?;
     if raw_li.len() != field_li.len() {
@@ -202,8 +203,7 @@ impl<B: KvClient + 'static, W: RemoteWake, P: GcPd + Clone + 'static> ValkeyServ
     }
     let present_field: Vec<Vec<u8>> = present.iter().map(|&idx| field_li[idx].clone()).collect();
     let total_key = usage_key(addr.org, addr.month, None).ok_or(UsageDeny::Query)?;
-    let usage_raw_li = store
-      .hmget(total_key.as_bytes(), &present_field)
+    let usage_raw_li = admin_hmget(&plane, total_key.as_bytes(), &present_field, budget)
       .await
       .map_err(|_| UsageDeny::Invalid)?;
     if usage_raw_li.len() != present.len() {
@@ -229,9 +229,9 @@ impl<B: KvClient + 'static, W: RemoteWake, P: GcPd + Clone + 'static> ValkeyServ
     if addr.org != ctx.org {
       return Err(UsageDeny::Key);
     }
-    let store = self.open_usage_store()?;
-    let page = store
-      .hscan(key, cursor, cfg)
+    let plane = TiKvAdminPlane::new(self.control_client().clone());
+    let budget = TimeoutBudget::empty();
+    let page = admin_hscan(&plane, key, cursor, cfg, budget)
       .await
       .map_err(|_| UsageDeny::Invalid)?;
     let next = page
@@ -251,8 +251,7 @@ impl<B: KvClient + 'static, W: RemoteWake, P: GcPd + Clone + 'static> ValkeyServ
       let total_key = usage_key(addr.org, addr.month, None).ok_or(UsageDeny::Query)?;
       for chunk in row_li.chunks(READ_BATCH) {
         let field_li: Vec<Vec<u8>> = chunk.iter().map(|(field, ..)| field.clone()).collect();
-        let usage_raw_li = store
-          .hmget(total_key.as_bytes(), &field_li)
+        let usage_raw_li = admin_hmget(&plane, total_key.as_bytes(), &field_li, budget)
           .await
           .map_err(|_| UsageDeny::Invalid)?;
         if usage_raw_li.len() != chunk.len() {
@@ -284,9 +283,9 @@ impl<B: KvClient + 'static, W: RemoteWake, P: GcPd + Clone + 'static> ValkeyServ
     if addr.org != ctx.org || field_li.iter().any(|field| !valid_payment_field(field)) {
       return Err(UsageDeny::Key);
     }
-    let store = self.open_usage_store()?;
-    let raw_li = store
-      .hmget(key, field_li)
+    let plane = TiKvAdminPlane::new(self.control_client().clone());
+    let budget = TimeoutBudget::empty();
+    let raw_li = admin_hmget(&plane, key, field_li, budget)
       .await
       .map_err(|_| UsageDeny::Invalid)?;
     if raw_li.len() != field_li.len() {
@@ -317,9 +316,9 @@ impl<B: KvClient + 'static, W: RemoteWake, P: GcPd + Clone + 'static> ValkeyServ
     if addr.org != ctx.org {
       return Err(UsageDeny::Key);
     }
-    let store = self.open_usage_store()?;
-    let page = store
-      .hscan(key, cursor, cfg)
+    let plane = TiKvAdminPlane::new(self.control_client().clone());
+    let budget = TimeoutBudget::empty();
+    let page = admin_hscan(&plane, key, cursor, cfg, budget)
       .await
       .map_err(|_| UsageDeny::Invalid)?;
     let next = page

@@ -1,5 +1,3 @@
-use anydb_org::{DEFAULT_ORG, seed_org_id};
-
 use super::*;
 
 impl<B: KvClient + 'static> ValkeyCoreBackend<B> {
@@ -42,28 +40,6 @@ impl<B: KvClient + 'static> ValkeyCoreBackend<B> {
     let store = self.raw_store(org_id, db_id, entry)?;
     self.attach_store_hook(&store);
     Ok(store)
-  }
-
-  /// Builds an engine bound to the isolated management-plane admin space.
-  ///
-  /// The admin namespace lives outside business generations and rotations, so
-  /// it must never meter tenant storage usage, enforce business memory eviction
-  /// limits, or emit business keyspace notifications.
-  pub(crate) fn open_admin(&self) -> StoreResult<StoreHandle<B>> {
-    let store = ValkeyStore::new(
-      self.client.clone(),
-      self.keyspace.clone(),
-      seed_org_id(DEFAULT_ORG),
-      DatabaseId::new(0),
-    )?
-    .with_db_map(DbMapEntry {
-      phys: PhysDb::admin(0),
-      db_epoch: 0,
-    })
-    .with_inline_max_byte(self.inline_max_byte)
-    .with_active_read(Rc::clone(&self.active_read));
-    self.attach_commit_warn_sink(&store);
-    Ok(Rc::new(store))
   }
 
   /// Installs lazy-expiry cleanup, warning metrics and hook state on one store.

@@ -1,5 +1,6 @@
 use std::{result::Result as StdResult, str::from_utf8};
 
+use anydb_admin_core::TiKvAdminPlane;
 use anydb_admin_proto::{
   parse_u64,
   usage::{
@@ -8,7 +9,7 @@ use anydb_admin_proto::{
   },
   usage_key,
 };
-use anydb_base::{JsonbDoc, JsonbValRef, jsonb_set};
+use anydb_base::{JsonbDoc, JsonbValRef, TimeoutBudget, jsonb_set};
 use anydb_kv::{GcPd, KvClient};
 use anydb_valkey_proto::{put_err_code, put_err_msg};
 use anydb_valkey_store::{HScanCfg, HScanCursor};
@@ -16,8 +17,8 @@ use hio::r#trait::RemoteWake;
 use hio_buf::LocalBufMut;
 use itoa::Buffer;
 
-use super::{DAY_MS, directory::push_json_string};
-use crate::{ValkeyServer, backend_core::StoreHandle, error::Result};
+use super::{DAY_MS, admin_hmget, admin_hscan, directory::push_json_string};
+use crate::{ValkeyServer, error::Result};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum UsageDeny {
@@ -211,14 +212,6 @@ pub(super) fn valid_field(field: &[u8]) -> bool {
 }
 
 impl<B: KvClient + 'static, W: RemoteWake, P: GcPd + Clone + 'static> ValkeyServer<B, W, P> {
-  pub(super) fn open_usage_store(&self) -> StdResult<StoreHandle<B>, UsageDeny> {
-    self
-      .backend
-      .core
-      .open_admin()
-      .map_err(|_| UsageDeny::Invalid)
-  }
-
   pub(super) async fn read_usage_fields(
     &self,
     ctx: UsageCtx,
@@ -230,10 +223,10 @@ impl<B: KvClient + 'static, W: RemoteWake, P: GcPd + Clone + 'static> ValkeyServ
     if addr.org != ctx.org || field_li.iter().any(|field| !valid_field(field)) {
       return Err(UsageDeny::Key);
     }
-    let store = self.open_usage_store()?;
+    let plane = TiKvAdminPlane::new(self.control_client().clone());
+    let budget = TimeoutBudget::empty();
     let total_key = usage_key(addr.org, addr.month, None).ok_or(UsageDeny::Query)?;
-    let manifest_raw_li = store
-      .hmget(total_key.as_bytes(), field_li)
+    let manifest_raw_li = admin_hmget(&plane, total_key.as_bytes(), field_li, budget)
       .await
       .map_err(|_| UsageDeny::Invalid)?;
     if manifest_raw_li.len() != field_li.len() {
@@ -290,8 +283,7 @@ impl<B: KvClient + 'static, W: RemoteWake, P: GcPd + Clone + 'static> ValkeyServ
       return Ok(out);
     }
     let user_key = usage_key(addr.org, addr.month, Some(user)).ok_or(UsageDeny::Query)?;
-    let detail_raw_li = store
-      .hmget(user_key.as_bytes(), &detail_field)
+    let detail_raw_li = admin_hmget(&plane, user_key.as_bytes(), &detail_field, budget)
       .await
       .map_err(|_| UsageDeny::Invalid)?;
     if detail_raw_li.len() != detail_pos.len() {
@@ -330,10 +322,10 @@ impl<B: KvClient + 'static, W: RemoteWake, P: GcPd + Clone + 'static> ValkeyServ
     if addr.org != ctx.org {
       return Err(UsageDeny::Key);
     }
-    let store = self.open_usage_store()?;
+    let plane = TiKvAdminPlane::new(self.control_client().clone());
+    let budget = TimeoutBudget::empty();
     let total_key = usage_key(addr.org, addr.month, None).ok_or(UsageDeny::Query)?;
-    let page = store
-      .hscan(total_key.as_bytes(), cursor, cfg)
+    let page = admin_hscan(&plane, total_key.as_bytes(), cursor, cfg, budget)
       .await
       .map_err(|_| UsageDeny::Invalid)?;
     let next = page
@@ -398,8 +390,7 @@ impl<B: KvClient + 'static, W: RemoteWake, P: GcPd + Clone + 'static> ValkeyServ
       }
       if !detail_pos.is_empty() {
         let user_key = usage_key(addr.org, addr.month, Some(user)).ok_or(UsageDeny::Query)?;
-        let detail_raw_li = store
-          .hmget(user_key.as_bytes(), &detail_field)
+        let detail_raw_li = admin_hmget(&plane, user_key.as_bytes(), &detail_field, budget)
           .await
           .map_err(|_| UsageDeny::Invalid)?;
         if detail_raw_li.len() != detail_pos.len() {

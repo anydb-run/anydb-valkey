@@ -27,9 +27,8 @@ use anydb_valkey_server::{
   bootstrap_default_valkey,
 };
 use anydb_valkey_store::{
-  DbMapEntry, GC_STAMP_FINALIZED, GcCommitStamp, GcTask, PhysDb, STRING_CHUNK_BYTES,
-  SYS_VALKEY_DB_MAP, SYS_VALKEY_GC, ValkeyKeyspace, ValkeyStore, gc_commit_stamp_key, org_prefix,
-  parse_gc_key,
+  GC_STAMP_FINALIZED, GcCommitStamp, GcTask, PhysDb, STRING_CHUNK_BYTES, SYS_VALKEY_DB_MAP,
+  SYS_VALKEY_GC, ValkeyKeyspace, gc_commit_stamp_key, org_prefix, parse_gc_key,
 };
 use hio::time::try_set_wall_clock_us;
 use hio_sync::AbortSource;
@@ -428,20 +427,6 @@ fn reply_li(reply: &[u8]) -> Vec<String> {
     out.push(lines.next().expect("bulk body").to_owned());
   }
   out
-}
-
-fn metadata_store(fx: &Fixture) -> ValkeyStore<MockTiKvClient> {
-  ValkeyStore::new(
-    fx.data_client.clone(),
-    fx.space.clone(),
-    seed_org_id(DEFAULT_ORG),
-    DatabaseId::new(0),
-  )
-  .expect("metadata store")
-  .with_db_map(DbMapEntry {
-    phys: PhysDb::admin(0),
-    db_epoch: 0,
-  })
 }
 
 fn set_key(prefix: &str, id: u64) -> String {

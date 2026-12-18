@@ -1,3 +1,5 @@
+use anydb_admin_core::TiKvAdminPlane;
+
 use super::*;
 use crate::command_management::exec_admin_store_cmd;
 
@@ -145,19 +147,15 @@ impl<B: KvClient + 'static, W: RemoteWake, P: GcPd + Clone + 'static> ServerLuaH
       );
     }
     if self.admin_space {
-      let store = self
-        .server
-        .backend
-        .core
-        .open_admin()
-        .map_err(|err| LuaError::Base(BaseError::from(SrvError::from(err))))?;
+      let plane = TiKvAdminPlane::new(self.server.control_client().clone());
       let mut sink = ReplySink::lua(self.version);
       let handled = exec_admin_store_cmd(
-        &store,
+        &plane,
         None,
         &cmd_upper,
         &raw_arg_li,
         self.read_only,
+        self.budget,
         &mut sink,
       )
       .await

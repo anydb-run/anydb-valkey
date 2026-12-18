@@ -70,10 +70,6 @@ version = "0.1.1"
 path = "search"
 version = "0.1.1"
 
-[workspace.dependencies.anydb_valkey_server]
-path = "server"
-version = "0.1.1"
-
 [workspace.dependencies.anydb_valkey_store]
 path = "store"
 version = "0.1.1"

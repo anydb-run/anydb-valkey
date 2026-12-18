@@ -1,0 +1,31 @@
+[package]
+name = "anydb_valkey_search"
+description = "Valkey 9 FT.* stateless full-text and vector search over TiKV"
+keywords = ["valkey", "search", "full-text", "tikv", "hnsw"]
+categories = ["database", "text-processing"]
+version = "0.1.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anydb_base.workspace = true
+anydb_fts.workspace = true
+anydb_fts_core.workspace = true
+anydb_index.workspace = true
+anydb_kv.workspace = true
+anydb_kv_proto.workspace = true
+anydb_tuple.workspace = true
+anydb_valkey_store.workspace = true
+ihash.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+anydb_kv.workspace = true
+anydb_kv_mock.workspace = true
+hio = { workspace = true, features = ["mock"] }

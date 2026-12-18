@@ -1,0 +1,77 @@
+[package]
+name = "anydb_valkey_server"
+description = "Per-core Valkey 9 session, authentication and RESP dispatch"
+keywords = ["valkey", "server", "session", "resp", "thread-per-core"]
+categories = ["database", "network-programming"]
+version = "0.1.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anydb_admin_proto.workspace = true
+anydb_base.workspace = true
+anydb_catalog.workspace = true
+anydb_cdc.workspace = true
+anydb_engine_spi = { workspace = true, features = ["server"] }
+anydb_kv.workspace = true
+anydb_kv_proto.workspace = true
+anydb_net.workspace = true
+anydb_org.workspace = true
+anydb_usage.workspace = true
+anydb_valkey_json.workspace = true
+anydb_valkey_lua.workspace = true
+anydb_valkey_proto.workspace = true
+anydb_valkey_queue.workspace = true
+anydb_valkey_repl.workspace = true
+anydb_valkey_search.workspace = true
+anydb_valkey_store.workspace = true
+getrandom.workspace = true
+hio = { workspace = true, features = ["tcp", "tls", "sync"] }
+hio_buf.workspace = true
+hio_mesh.workspace = true
+hio_sync.workspace = true
+hipstr.workspace = true
+ihash.workspace = true
+itoa.workspace = true
+libc.workspace = true
+log.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+zerocopy.workspace = true
+zmij.workspace = true
+
+[dev-dependencies]
+anydb_kv_mock.workspace = true
+# The suite drives engine futures on the deterministic runtime so a timer or a
+# parked spawn never busy-polls the thread.
+hio = { workspace = true, features = ["mock"] }
+
+[[test]]
+name = "base0_compat_test"
+path = "tests/base0_compat_test.rs"
+
+[[test]]
+name = "stateless_peer_ha_test"
+path = "tests/stateless_peer_ha_test.rs"
+
+[[test]]
+name = "stateless_peer_ha_edge_test"
+path = "tests/stateless_peer_ha_edge_test.rs"
+
+[[test]]
+name = "review_store_db"
+path = "tests/review_store_db.rs"
+
+[[test]]
+name = "review_lua_cache"
+path = "tests/review_lua_cache.rs"
+
+[[test]]
+name = "static_generic"
+path = "tests/static_generic.rs"

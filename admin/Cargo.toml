@@ -1,0 +1,16 @@
+[package]
+name = "anydb_admin_proto"
+description = "Shared AnyDB management commands and usage key layout for Valkey"
+keywords = ["anydb", "valkey", "protocol"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+itoa.workspace = true
+
+[lints]
+workspace = true

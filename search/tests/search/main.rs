@@ -1,0 +1,23 @@
+//! Full-text and vector queries over a shared mock TiKV fixture.
+mod aggregate;
+mod common;
+mod cpu;
+mod cursor;
+mod diff_text_regression;
+mod diff_update;
+mod fence;
+mod gc;
+mod gen_isolation;
+mod hook;
+mod index;
+mod json_semantics;
+mod lease;
+mod org;
+mod parser;
+mod query;
+mod schema;
+mod schema_gen;
+mod sort_index;
+mod tikv;
+mod vector;
+mod vector_filter;

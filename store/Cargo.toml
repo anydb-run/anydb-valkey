@@ -1,0 +1,28 @@
+[package]
+name = "anydb_valkey_store"
+description = "Valkey 9 versioned container metadata and storage keys"
+keywords = ["valkey", "storage", "keyspace", "metadata"]
+categories = ["database"]
+version = "0.1.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anydb_base.workspace = true
+anydb_frame.workspace = true
+anydb_kv.workspace = true
+anydb_tuple.workspace = true
+ihash.workspace = true
+thiserror.workspace = true
+zerocopy.workspace = true
+zmij.workspace = true
+
+[dev-dependencies]
+hio = { workspace = true, features = ["mock"] }
+anydb_kv_mock.workspace = true

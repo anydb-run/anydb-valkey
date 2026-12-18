@@ -1,0 +1,20 @@
+[package]
+name = "anydb_valkey_json"
+description = "Valkey 9 JSON.* documents over binary JSONB storage"
+keywords = ["valkey", "json", "jsonb", "document"]
+categories = ["database"]
+version = "0.1.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anydb_base.workspace = true
+anydb_valkey_store.workspace = true
+sonic-rs.workspace = true
+thiserror.workspace = true

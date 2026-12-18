@@ -1,0 +1,34 @@
+[package]
+name = "anydb_valkey_queue"
+description = "Valkey 9 list, stream and blocking-queue wake router"
+keywords = ["valkey", "queue", "stream", "blocking", "wake"]
+categories = ["database", "network-programming"]
+version = "0.1.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anydb_autoid.workspace = true
+anydb_base.workspace = true
+anydb_cdc.workspace = true
+anydb_frame.workspace = true
+anydb_kv.workspace = true
+anydb_tuple.workspace = true
+anydb_valkey_store.workspace = true
+hio = { workspace = true, features = ["chan"] }
+hio_mesh.workspace = true
+hio_sync.workspace = true
+ihash.workspace = true
+thiserror.workspace = true
+zerocopy.workspace = true
+
+[dev-dependencies]
+anydb_kv.workspace = true
+anydb_kv_mock.workspace = true
+hio = { workspace = true, features = ["mock"] }

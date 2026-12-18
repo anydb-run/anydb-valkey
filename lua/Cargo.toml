@@ -1,0 +1,26 @@
+[package]
+name = "anydb_valkey_lua"
+description = "Pure Rust zero-C Lua 5.1 bytecode runtime for Valkey scripts"
+keywords = ["valkey", "lua", "bytecode", "script", "vm"]
+categories = ["database"]
+version = "0.1.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anydb_base.workspace = true
+anydb_valkey_proto.workspace = true
+hio.workspace = true
+hio_sync.workspace = true
+ihash.workspace = true
+sonic-rs.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+hio = { workspace = true, features = ["mock"] }
